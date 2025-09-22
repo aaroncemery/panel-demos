@@ -48,7 +48,8 @@ npx sanity dataset import <file>    # Import content from .ndjson file
   - Project ID: `rkxqwaf7`
   - Dataset: `production`
   - Plugins: Structure Tool, Vision Tool
-- **schemaTypes/index.ts**: Schema registry (currently empty)
+  - Imports schema from `./src/schemaTypes`
+- **src/schemaTypes/index.ts**: Schema registry (currently empty)
 - **tsconfig.json**: TypeScript configuration for React/JSX with ES2017 target
 
 ### Content Schema Development
@@ -81,17 +82,26 @@ After schema changes, always run:
 ```
 .
 ├── sanity.config.ts       # Studio configuration
-├── schemaTypes/           # Content schema definitions
-│   └── index.ts          # Schema registry
-├── static/               # Static assets
-├── .claude/              # Claude-specific instructions
-└── package.json          # Dependencies and scripts
+├── src/                   # All Studio-specific files
+│   └── schemaTypes/       # Content schema definitions
+│       └── index.ts       # Schema registry
+├── static/                # Static assets
+├── .claude/               # Claude-specific instructions
+└── package.json           # Dependencies and scripts
 ```
+
+### Studio Architecture
+Following Sanity best practices, all Studio-specific files are organized under `src/`:
+- **src/schemaTypes/**: Document and object type definitions
+- **src/structure/**: Custom structure configurations (when needed)
+- **Root level**: Only project-impacting configuration files
+
+This organization makes the Studio more portable between projects.
 
 ## Sanity-Specific Development Notes
 
 - This project uses Sanity v4 with React 19
-- Schema types should be registered in `schemaTypes/index.ts`
+- Schema types should be registered in `src/schemaTypes/index.ts`
 - Custom input components should be colocated with schema types
 - The Studio runs on development mode with hot reloading
 - Vision Tool is included for GROQ query testing
