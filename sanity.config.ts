@@ -1,7 +1,7 @@
 import {defineConfig} from 'sanity'
 import {structureTool} from 'sanity/structure'
 import {visionTool} from '@sanity/vision'
-import {assist, defineAssistFieldAction} from '@sanity/assist'
+import {assist, defineAssistFieldAction, defineAssistFieldActionGroup} from '@sanity/assist'
 import {useMemo} from 'react'
 import {useClient} from 'sanity'
 import {schemaTypes} from './src/schemaTypes'
@@ -18,225 +18,111 @@ export default defineConfig({
     visionTool(),
     assist({
       fieldActions: {
-        title: 'Demo AI Actions',
+        title: 'Custom Actions',
         useFieldActions: (props) => {
-          const {actionType, schemaId, documentIdForAction, path, getConditionalPaths} = props
-          const client = useClient({apiVersion: '2024-01-01'})
+          const {
+            documentSchemaType,
+            actionType,
+            schemaId,
+            getDocumentValue,
+            getConditionalPaths,
+            documentIdForAction,
+            path,
+            schemaType,
+          } = props
+          const client = useClient({apiVersion: 'vX'})
 
           return useMemo(() => {
             if (actionType === 'field') {
-              const actions = []
-
-              // Met Exhibition Actions
-              if (schemaId === 'metExhibition') {
-                // Title field actions
-                if (path.join('.') === 'title') {
-                  actions.push(
+              return [
+                defineAssistFieldActionGroup({
+                  title: 'General',
+                  children: [
                     defineAssistFieldAction({
-                      title: 'Check Style Guide',
+                      title: 'Fix spelling',
                       onAction: async () => {
+                        // Get the document to find its _type
+                        const doc = await client.getDocument(documentIdForAction)
                         await client.agent.action.transform({
                           schemaId,
                           documentId: documentIdForAction,
-                          instruction: `Review this exhibition title against The Metropolitan Museum of Art style guide:
-
-                          RULES:
-                          - Use title case (capitalize first and last words, and all main words)
-                          - Maximum 65 characters for SEO
-                          - No ending punctuation (periods, exclamation marks)
-                          - Use "The Met" not "Metropolitan Museum" in titles
-                          - Avoid redundant words like "Exhibition" in the title
-                          - Use em dashes (—) not hyphens for subtitle separation
-                          - Avoid generic terms like "Works" or "Art"
-
-                          EXAMPLES:
-                          ✓ "Vermeer and the Dutch Golden Age"
-                          ✓ "Ancient Egypt—Art and Architecture"
-                          ✓ "The Met Cloisters—Medieval Treasures"
-                          ✗ "vermeer and the dutch golden age"
-                          ✗ "Ancient Egypt: Art and Architecture."
-                          ✗ "The Metropolitan Museum Exhibition on Vermeer"
-                          ✗ "Works by Picasso"
-
-                          Return the corrected title if changes are needed, or keep the original if it follows the style guide.`,
+                          instruction: 'fix any spelling mistakes',
                           instructionParams: {
                             field: {type: 'field', path},
                           },
-                          target: path.length ? {path} : undefined,
+                          target: {path},
                           conditionalPaths: {paths: getConditionalPaths()},
                         })
                       },
                     }),
-                  )
-                }
-
-                // Description field actions
-                if (path.join('.') === 'description') {
-                  actions.push(
-                    defineAssistFieldAction({
-                      title: 'Check Inclusive Language',
-                      onAction: async () => {
-                        await client.agent.action.transform({
-                          schemaId,
-                          documentId: documentIdForAction,
-                          instruction: `Review this text for The Metropolitan Museum of Art's inclusive language guidelines:
-
-                          REPLACE PROBLEMATIC TERMS:
-                          - "primitive" → "early" or specific culture name
-                          - "exotic" → "distinctive" or specific geographic reference
-                          - "tribal" → specific culture or "Indigenous"
-                          - "Oriental" → "Asian" or specific country/region
-                          - "Dark Ages" → "Early Medieval period"
-                          - "discovery" → "encounter" when referring to colonization
-                          - "New World" → "the Americas"
-                          - Gendered assumptions about historical figures
-
-                          PREFERRED LANGUAGE:
-                          - Use specific culture names when known (e.g., "Akan" not "African")
-                          - "artwork" instead of "artifact" for fine art
-                          - "created by" instead of "made by" for anonymous works
-                          - Include geographic and temporal context
-                          - "present-day [country]" for historical works
-
-                          Return the corrected text, maintaining the original meaning while using inclusive language.`,
-                          instructionParams: {
-                            field: {type: 'field', path},
-                          },
-                          target: path.length ? {path} : undefined,
-                          conditionalPaths: {paths: getConditionalPaths()},
-                        })
-                      },
-                    }),
-                    defineAssistFieldAction({
-                      title: 'Verify Art Terms',
-                      onAction: async () => {
-                        await client.agent.action.transform({
-                          schemaId,
-                          documentId: documentIdForAction,
-                          instruction: `Verify art historical terminology and formatting for The Met's standards:
-
-                          ART TERMS:
-                          - Medium names: lowercase unless proper noun (oil on canvas, tempera on wood)
-                          - Period names: capitalize (Renaissance, Baroque, Impressionist)
-                          - Movement names: capitalize (Abstract Expressionism, Pop Art)
-                          - Technique terms: lowercase (chiaroscuro, sfumato, impasto)
-
-                          DATE FORMATTING:
-                          - Centuries: "18th century" not "18th Century"
-                          - Date ranges: "1850–1900" (en dash, not hyphen)
-                          - Circa dates: "ca. 1650" not "c. 1650"
-                          - BCE/CE preferred over BC/AD
-
-                          GEOGRAPHIC TERMS:
-                          - Use current country names with historical context
-                          - "present-day Turkey" not just "Turkey" for ancient works
-                          - Be specific: "northern Italy" rather than just "Italy"
-
-                          Return the corrected text with proper art historical terminology and formatting.`,
-                          instructionParams: {
-                            field: {type: 'field', path},
-                          },
-                          target: path.length ? {path} : undefined,
-                          conditionalPaths: {paths: getConditionalPaths()},
-                        })
-                      },
-                    }),
-                  )
-                }
-
-                // Alt text field actions
-                if (path.join('.') === 'altText') {
-                  actions.push(
-                    defineAssistFieldAction({
-                      title: 'Suggest Alt Text',
-                      onAction: async () => {
-                        await client.agent.action.transform({
-                          schemaId,
-                          documentId: documentIdForAction,
-                          instruction: `Generate accessibility-focused alt text for The Metropolitan Museum of Art:
-
-                          CRITICAL GUIDELINES:
-                          - Maximum 125 characters
-                          - Be objective and descriptive, not interpretive
-                          - NEVER assume gender, ethnicity, or identity - use "figure" or "person"
-                          - Focus on visual elements: colors, composition, medium, style
-                          - Include artwork title and artist if applicable
-                          - Avoid subjective terms like "beautiful," "stunning," "masterpiece"
-                          - Describe what you see, not what you interpret
-
-                          FORMAT: "Medium and composition description, Title by Artist if applicable"
-
-                          EXAMPLES:
-                          ✓ "Oil painting showing three figures in blue robes around a table, The Supper at Emmaus by Caravaggio"
-                          ✓ "Bronze sculpture of a seated figure with raised arms, modern gallery installation"
-                          ✓ "Gallery view with ancient Egyptian sarcophagi and wall reliefs in limestone"
-                          ✗ "Beautiful painting of three men eating dinner"
-                          ✗ "Asian woman in traditional dress"
-                          ✗ "Masterpiece showing divine figures"
-
-                          Generate factual, accessible alt text that follows museum standards.`,
-                          instructionParams: {
-                            field: {type: 'field', path},
-                          },
-                          target: path.length ? {path} : undefined,
-                          conditionalPaths: {paths: getConditionalPaths()},
-                        })
-                      },
-                    }),
-                  )
-                }
-              }
-
-              // Mejuri Grid Interrupter Actions
-              if (schemaId === 'mejuriGridInterrupter') {
-                // Target audience field actions
-                if (path.join('.') === 'targetAudience') {
-                  actions.push(
                     defineAssistFieldAction({
                       title: 'Suggest Target Audience',
                       onAction: async () => {
-                        await client.agent.action.transform({
-                          schemaId,
-                          documentId: documentIdForAction,
-                          instruction: `Analyze the campaign story content to suggest relevant target audience tags for Mejuri:
+                        // Only show for Mejuri Grid Interrupter targetAudience field
+                        if (
+                          documentSchemaType.name === 'mejuriGridInterrupter' &&
+                          path.join('.') === 'targetAudience'
+                        ) {
+                          // Fetch existing PLP documents to provide real options
+                          const plpPages = await client.fetch(`
+                            *[_type == "mejuriProductListingPage" && active == true] {
+                              title,
+                              slug,
+                              category,
+                              tags,
+                              priority,
+                              description
+                            }
+                          `)
 
-                          ANALYZE FOR:
-                          - Gender mentions or implications (women, men, non-binary, or universal)
-                          - Occasions mentioned (Mother's Day, Valentine's, engagement, wedding, anniversary, birthday, graduation)
-                          - Style preferences (minimalist, statement, everyday, special occasion)
-                          - Relationship context (partners, mothers, self-gifting)
-                          - Product usage context (work, date night, daily wear)
+                          const availablePages = plpPages
+                            .map(
+                              (page: any) =>
+                                `${page.slug} (${page.title}) - Tags: ${page.tags?.join(', ') || 'none'} - Category: ${page.category}`,
+                            )
+                            .join('\n')
 
-                          MEJURI BRAND CONTEXT:
-                          - Primarily women-focused brand but growing men's collection
-                          - Emphasis on everyday luxury and self-expression
-                          - Strong focus on gifting and meaningful moments
-                          - Minimalist aesthetic with some statement pieces
+                          await client.agent.action.generate({
+                            schemaId,
+                            targetDocument: {
+                              operation: 'createIfNotExists',
+                              _id: documentIdForAction,
+                              _type: documentSchemaType.name,
+                              initialValues: getDocumentValue(),
+                            },
+                            instruction: `
+                              Analyze the campaign story content to suggest relevant target audience tags for Mejuri jewelry brand.
 
-                          TAGGING LOGIC:
-                          - Mother's Day campaigns → exclude "men" unless explicitly inclusive
-                          - Valentine's Day → can include both genders if romantic
-                          - Engagement/Wedding → always relevant regardless of gender
-                          - Workplace mentions → "everyday" style
-                          - Special events → "special-occasion" style
+                              Document type: ${documentSchemaType.name}
+                              Field: ${schemaType.title} (${path.join('.')})
+                              Current document: $doc
+                              Current field value: $field
 
-                          Available tags: women, men, non-binary, mothers-day, valentines-day, engagement, wedding, anniversary, birthday, graduation, minimalist, statement, everyday, special-occasion
+                              ANALYZE THE CAMPAIGN STORY FOR:
+                              - Gender mentions (women, men, non-binary, or universal appeal)
+                              - Occasions (mothers-day, valentines-day, engagement, wedding, anniversary, birthday, graduation)
+                              - Style preferences (minimalist, statement, everyday, special-occasion)
+                              - Relationship context (partners, mothers, self-gifting)
 
-                          Return an array of relevant tags based on the campaign story analysis.`,
-                          instructionParams: {
-                            field: {type: 'field', path},
-                          },
-                          target: path.length ? {path} : undefined,
-                          conditionalPaths: {paths: getConditionalPaths()},
-                        })
+                              MEJURI BRAND CONTEXT:
+                              - Primarily women-focused but growing men's collection
+                              - Emphasis on everyday luxury and self-expression
+                              - Strong focus on gifting and meaningful moments
+
+                              AVAILABLE TAGS: women, men, non-binary, mothers-day, valentines-day, engagement, wedding, anniversary, birthday, graduation, minimalist, statement, everyday, special-occasion
+
+                              Return an array of relevant tags based on the campaign story analysis.
+                            `,
+                            instructionParams: {
+                              doc: {type: 'document'},
+                              field: {type: 'field', path},
+                            },
+                            target: {path},
+                            conditionalPaths: {paths: getConditionalPaths()},
+                          })
+                        }
                       },
                     }),
-                  )
-                }
-
-                // Suggested placements field actions
-                if (path.join('.') === 'suggestedPlacements') {
-                  actions.push(
                     defineAssistFieldAction({
                       title: 'Suggest PLPs',
                       onAction: async () => {
@@ -283,61 +169,66 @@ export default defineConfig({
                         })
                       },
                     }),
-                  )
-                }
-
-                // Product tags field actions
-                if (path.join('.') === 'productTags') {
-                  actions.push(
+                  ],
+                }),
+                defineAssistFieldActionGroup({
+                  title: 'Style',
+                  children: [
                     defineAssistFieldAction({
-                      title: 'Extract Product Types',
+                      title: 'Check Inclusive Language',
                       onAction: async () => {
-                        await client.agent.action.transform({
-                          schemaId,
-                          documentId: documentIdForAction,
-                          instruction: `Identify jewelry types mentioned in the campaign story content for Mejuri product matching:
+                        // Get the inclusive language style guide content from Sanity
+                        const styleGuide = await client.fetch(
+                          '*[_type == "styleGuide" && key == "met-style-guide"][0].content',
+                        )
+                        console.log('Style guide content:', styleGuide)
 
-                          LOOK FOR:
-                          - Direct mentions: "rings," "necklaces," "earrings," "bracelets"
-                          - Indirect references: "around your neck" (necklaces), "on your finger" (rings)
-                          - Specific styles: "hoops," "studs," "chains," "tennis bracelets"
-                          - Occasion-specific: "engagement" (engagement-rings), "wedding" (wedding-bands)
-                          - Style descriptors: "huggie earrings," "signet rings"
+                        // Debug: Check what style guides exist
+                        const allStyleGuides = await client.fetch(
+                          '*[_type == "styleGuide"]{title, key, content}',
+                        )
+                        console.log('All style guides:', allStyleGuides)
 
-                          MEJURI PRODUCT CONTEXT:
-                          - Specialize in everyday luxury jewelry
-                          - Strong ring and necklace collections
-                          - Popular huggie earrings and chain collections
-                          - Wedding and engagement collections
-                          - Tennis jewelry line
+                        const cleanedStyleGuide = (
+                          styleGuide ||
+                          'No style guide found. Apply general inclusive language best practices.'
+                        ).replace(/:/g, '\\:') // Escape colons that create template variables like :30
 
-                          INFERENCE RULES:
-                          - Engagement content → "engagement-rings"
-                          - Wedding content → "wedding-bands"
-                          - Ear-related mentions → "earrings" (be specific if hoops/studs/huggie mentioned)
-                          - Wrist mentions → "bracelets"
-                          - Ankle mentions → "anklets"
-                          - Chain mentions → could be "necklaces" or "chains" depending on context
+                        const instructionText =
+                          "Review this text for The Metropolitan Museum of Art's inclusive language guidelines:\n\n" +
+                          cleanedStyleGuide +
+                          "\n\nReturn the corrected text, maintaining the original meaning while using The Met's approved style and inclusive language standards."
 
-                          Available tags: rings, necklaces, earrings, bracelets, anklets, chains, hoops, studs, huggie, tennis, signet, wedding-bands, engagement-rings
-
-                          Return an array of relevant product type tags based on the campaign story analysis.`,
-                          instructionParams: {
-                            field: {type: 'field', path},
-                          },
-                          target: path.length ? {path} : undefined,
-                          conditionalPaths: {paths: getConditionalPaths()},
-                        })
+                        if (actionType === 'field') {
+                          await client.agent.action.transform({
+                            schemaId,
+                            documentId: documentIdForAction,
+                            instruction: instructionText,
+                            instructionParams: {
+                              field: {type: 'field', path},
+                            },
+                            target: {path},
+                            conditionalPaths: {paths: getConditionalPaths()},
+                          })
+                        }
                       },
                     }),
-                  )
-                }
-              }
-
-              return actions
+                  ],
+                }),
+              ]
             }
             return []
-          }, [actionType, schemaId, documentIdForAction, path, getConditionalPaths, client])
+          }, [
+            client,
+            documentSchemaType,
+            schemaId,
+            getDocumentValue,
+            getConditionalPaths,
+            documentIdForAction,
+            actionType,
+            path,
+            schemaType,
+          ])
         },
       },
     }),
