@@ -47,27 +47,6 @@ export const metExhibition = defineType({
       ],
     }),
     defineField({
-      name: 'featuredImage',
-      title: 'Featured Exhibition Image',
-      type: 'image',
-      group: 'media',
-      options: {
-        hotspot: true,
-      },
-      validation: (Rule) => Rule.required().error('Featured image is required'),
-    }),
-    defineField({
-      name: 'altText',
-      title: 'Featured Image Alt Text',
-      type: 'string',
-      group: 'media',
-      description: 'Accessibility description for the main exhibition image',
-      validation: (Rule) => [
-        Rule.required().error('Alt text is required for accessibility'),
-        Rule.max(125).warning('Alt text should be under 125 characters'),
-      ],
-    }),
-    defineField({
       name: 'startDate',
       title: 'Opening Date',
       type: 'date',

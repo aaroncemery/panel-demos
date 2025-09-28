@@ -5,6 +5,7 @@ import {assist, defineAssistFieldAction, defineAssistFieldActionGroup} from '@sa
 import {useMemo} from 'react'
 import {useClient} from 'sanity'
 import {schemaTypes} from './src/schemaTypes'
+import {documentActions} from './src/documentActions'
 
 export default defineConfig({
   name: 'default',
@@ -12,6 +13,9 @@ export default defineConfig({
 
   projectId: 'rkxqwaf7',
   dataset: 'production',
+  advancedVersionControl: {
+    enabled: true,
+  },
 
   plugins: [
     structureTool(),
@@ -236,5 +240,39 @@ export default defineConfig({
 
   schema: {
     types: schemaTypes,
+  },
+
+  document: {
+    actions: (prev, context) => {
+      // List of document types that have smart publish workflow
+      const smartPublishEnabledTypes = ['metExhibition']
+
+      // Safely get document type name
+      let documentType: string | undefined
+
+      try {
+        if (typeof context.schemaType === 'string') {
+          documentType = context.schemaType
+        } else if (context.schemaType && (context.schemaType as any).name) {
+          documentType = (context.schemaType as any).name
+        }
+      } catch {
+        // If anything fails, just return the original actions
+        return prev
+      }
+
+      if (!documentType || !smartPublishEnabledTypes.includes(documentType)) {
+        return prev
+      }
+
+      // For smart publish enabled documents, replace the default publish action
+      // with our smart publish action
+      const filteredActions = prev.filter((action) => action.action !== 'publish')
+
+      return [
+        ...documentActions, // Our smart publish action
+        ...filteredActions, // Keep other default actions (duplicate, delete, etc.)
+      ]
+    },
   },
 })

@@ -86,7 +86,7 @@ Numbers
 Spell out one–ten; use numerals for 11+.
 Ordinals spelled out through tenth, numerals thereafter.
 Percent symbol with no space.
-Currency: $5 (no .00).
+Currency:  (no .00).
 Ranges: en dash.
 Roman numerals: historical.
 Avoid superscript to designate ordinals. For example: “10th” should be written as “10th.”
@@ -95,7 +95,7 @@ Both BCE and CE go after the date. Do not use B.C. / A.D.
 Days of the week
 Spell out in running text. Abbreviate in lists or space-sensitive material.
 Fees/ticket prices
-Express without zeroes. For example, $30, not $30.00.
+Express without zeroes. For example, , not .
 Performance titles
 Use bold without italics in program listing header; italicize in running text.
 Phone numbers
