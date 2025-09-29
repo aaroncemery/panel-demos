@@ -130,10 +130,47 @@ export default defineConfig({
                     defineAssistFieldAction({
                       title: 'Suggest PLPs',
                       onAction: async () => {
-                        await client.agent.action.transform({
+                        // Only run on mejuriGridInterrupter documents
+                        if (documentSchemaType.name !== 'mejuriGridInterrupter') {
+                          return
+                        }
+
+                        // Fetch existing PLP documents to provide real options
+                        const plpPages = await client.fetch(`
+                          *[_type == "mejuriProductListingPage" && active == true] | order(priority desc, title asc) {
+                            title,
+                            slug,
+                            category,
+                            tags,
+                            priority,
+                            description
+                          }
+                        `)
+
+                        const availablePagesList = plpPages
+                          .map(
+                            (page: any) =>
+                              `"${page.slug}" - ${page.title} (${page.category}) - Tags: ${page.tags?.join(', ') || 'none'}`,
+                          )
+                          .join('\n')
+
+                        await client.agent.action.generate({
                           schemaId,
-                          documentId: documentIdForAction,
-                          instruction: `Analyze the campaign content and target audience to suggest Product Listing Page placements for Mejuri:
+                          targetDocument: {
+                            operation: 'createIfNotExists',
+                            _id: documentIdForAction,
+                            _type: documentSchemaType.name,
+                            initialValues: getDocumentValue(),
+                          },
+                          instruction: `Analyze the campaign content and target audience to suggest Product Listing Page placements for Mejuri.
+
+                          Document: $doc
+                          Campaign story: Look at the campaignStory field
+                          Target audience: Look at the targetAudience field
+
+                          IMPORTANT: You can ONLY suggest pages from this exact list of available Product Listing Pages:
+
+                          ${availablePagesList}
 
                           PLACEMENT LOGIC:
 
@@ -162,13 +199,16 @@ export default defineConfig({
                           - Medium: Good match (2 out of 3 criteria match)
                           - Low: Possible match (1 criterion matches)
 
-                          Available pages: /all, /womens/all, /mens/all, /rings, /necklaces, /earrings, /bracelets, /wedding, /engagement, /gold, /silver, /diamonds, /pearls
+                          STRICT REQUIREMENT: The "page" field in each suggestion MUST be exactly one of the slug values from the available pages list above. Do not invent new pages.
 
-                          Return an array of objects with page, reasoning, and priority fields for suggested placements.`,
+                          Return an array of objects with:
+                          - page: MUST be exactly a slug from the available pages (e.g., "/womens/all", "/rings")
+                          - reasoning: Brief explanation why this page matches the campaign
+                          - priority: "high", "medium", or "low"`,
                           instructionParams: {
-                            field: {type: 'field', path},
+                            doc: {type: 'document'},
                           },
-                          target: path.length ? {path} : undefined,
+                          target: {path: ['suggestedPlacements']},
                           conditionalPaths: {paths: getConditionalPaths()},
                         })
                       },
