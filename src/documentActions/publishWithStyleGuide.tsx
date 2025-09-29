@@ -72,14 +72,13 @@ export const publishWithStyleGuide: DocumentActionComponent = (props) => {
     try {
       // If no description to check, skip style guide and allow publish
       if (!draftDoc.description) {
-        patch.execute([
-          {
-            set: {
-              '_metaStyleGuideApplied.status': 'applied' as StyleGuideStatus,
-              '_metaStyleGuideApplied.appliedAt': new Date().toISOString(),
-            },
+        await client.createOrReplace({
+          ...draft,
+          _metaStyleGuideApplied: {
+            status: 'applied' as StyleGuideStatus,
+            appliedAt: new Date().toISOString(),
           },
-        ])
+        })
         toast.push({
           status: 'info',
           title: 'No description to check',
@@ -97,14 +96,13 @@ export const publishWithStyleGuide: DocumentActionComponent = (props) => {
 
       if (!styleGuide) {
         // No style guide configured, but allow publish anyway
-        patch.execute([
-          {
-            set: {
-              '_metaStyleGuideApplied.status': 'applied' as StyleGuideStatus,
-              '_metaStyleGuideApplied.appliedAt': new Date().toISOString(),
-            },
+        await client.createOrReplace({
+          ...draft,
+          _metaStyleGuideApplied: {
+            status: 'applied' as StyleGuideStatus,
+            appliedAt: new Date().toISOString(),
           },
-        ])
+        })
         toast.push({
           status: 'warning',
           title: 'No style guide found',
@@ -127,7 +125,7 @@ export const publishWithStyleGuide: DocumentActionComponent = (props) => {
       const result = await client.agent.action.transform({
         schemaId: '_.schemas.default',
         documentId: id,
-        noWrite: true,
+        noWrite: false,
         instruction: `Review this text for The Metropolitan Museum of Art's inclusive language guidelines:
 
 ${cleanedStyleGuide}
@@ -139,40 +137,27 @@ Return the corrected text, maintaining the original meaning while using The Met'
         target: {path: 'description'},
       })
 
-      // Apply changes
-      const patches = [
-        {
-          set: {
-            '_metaStyleGuideApplied.status': 'applied' as StyleGuideStatus,
-            '_metaStyleGuideApplied.appliedAt': new Date().toISOString(),
-            '_metaStyleGuideApplied.originalDescription': draftDoc.description,
-            '_metaStyleGuideApplied.appliedVia': 'smart-publish-action',
-          },
+      // Create updated document with changes
+      const updatedDoc = {
+        ...draft,
+        _metaStyleGuideApplied: {
+          status: 'applied' as StyleGuideStatus,
+          appliedAt: new Date().toISOString(),
+          originalDescription: draftDoc.description,
+          appliedVia: 'smart-publish-action',
+          correctedDescription: result?.description || draftDoc.description,
+          changesMade: result && result.description !== draftDoc.description,
         },
-      ]
+      }
 
       if (result && result.description !== draftDoc.description) {
-        patches.push({
-          set: {
-            description: result.description,
-            '_metaStyleGuideApplied.correctedDescription': result.description,
-            '_metaStyleGuideApplied.changesMade': true,
-          },
-        })
-
+        updatedDoc.description = result.description
         toast.push({
           status: 'success',
           title: 'Style guide applied',
-          description: `Applied ${Math.abs(result.description.length - draftDoc.description.length)} character changes. Ready to publish!`,
+          description: `Applied ${Math.abs(result.description.length - draftDoc.description.length)} character changes. Check history to review changes!`,
         })
       } else {
-        patches.push({
-          set: {
-            '_metaStyleGuideApplied.correctedDescription': draftDoc.description,
-            '_metaStyleGuideApplied.changesMade': false,
-          },
-        })
-
         toast.push({
           status: 'success',
           title: 'Style guide check complete',
@@ -180,7 +165,7 @@ Return the corrected text, maintaining the original meaning while using The Met'
         })
       }
 
-      patch.execute(patches)
+      await client.createOrReplace(updatedDoc)
       setIsProcessing(false)
       onComplete()
     } catch (error: any) {
@@ -211,11 +196,17 @@ Return the corrected text, maintaining the original meaning while using The Met'
         icon: PublishIcon,
         disabled: Boolean(publish.disabled) || isProcessing,
         tone: 'positive' as const,
-        onHandle: () => {
+        onHandle: async () => {
           setIsProcessing(true)
 
-          // Mark as published in metadata
-          patch.execute([{set: {'_metaStyleGuideApplied.status': 'published' as StyleGuideStatus}}])
+          // Mark as published in metadata using createOrReplace
+          await client.createOrReplace({
+            ...draft,
+            _metaStyleGuideApplied: {
+              ...draftDoc._metaStyleGuideApplied,
+              status: 'published' as StyleGuideStatus,
+            },
+          })
 
           // Actually publish the document
           publish.execute()
