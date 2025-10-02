@@ -219,7 +219,7 @@ export default defineConfig({
                   title: 'Style',
                   children: [
                     defineAssistFieldAction({
-                      title: 'Check Inclusive Language',
+                      title: 'Apply Style Guide',
                       onAction: async () => {
                         // Get the inclusive language style guide content from Sanity
                         const styleGuide = await client.fetch(
